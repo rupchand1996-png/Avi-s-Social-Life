@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f0">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Avi's Social Life</title>
+  <style>
+    :root { color-scheme: light; --ink:#263238; --muted:#68757b; --accent:#486b63; --paper:#f7f5f0; --card:#fff; }
+    * { box-sizing:border-box }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--paper); color:var(--ink); }
+    main { max-width:760px; margin:auto; padding:24px 16px 48px; }
+    header { padding:18px 4px 20px; }
+    h1 { margin:0 0 6px; font-size:29px; font-weight:650; letter-spacing:-.7px; }
+    .sub { color:var(--muted); margin:0; }
+    .card { background:var(--card); border:1px solid #e8e5dd; border-radius:18px; padding:18px; margin:14px 0; box-shadow:0 3px 14px #27352c0a; }
+    h2 { font-size:18px; margin:0 0 14px; }
+    label { display:block; font-size:13px; color:var(--muted); margin:12px 0 6px; }
+    input,select,textarea,button { width:100%; font:inherit; border-radius:11px; padding:12px; border:1px solid #d9ded9; background:white; color:var(--ink); }
+    textarea { min-height:70px; resize:vertical; }
+    button { background:var(--accent); color:white; border:0; font-weight:600; margin-top:14px; cursor:pointer; }
+    button.secondary { background:#edf1ed; color:var(--accent); }
+    .event { padding:13px 0; border-bottom:1px solid #eceeea; display:flex; gap:12px; justify-content:space-between; align-items:flex-start; }
+    .event:last-child { border-bottom:0; }
+    .date { min-width:54px; text-align:center; border-radius:12px; padding:8px 5px; background:#edf1ed; color:var(--accent); font-weight:700; }
+    .date small { display:block; font-size:10px; text-transform:uppercase; }
+    .event-main { flex:1; }
+    .event-main strong { display:block; }
+    .meta { color:var(--muted); font-size:13px; margin-top:4px; }
+    .delete { width:auto; padding:7px 10px; margin:0; background:#f5eeee; color:#8a4545; font-size:12px; }
+    .empty { color:var(--muted); font-size:14px; padding:8px 0; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .actions button { margin:0; }
+    .note { font-size:12px; color:var(--muted); line-height:1.5; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Avi's Social Life</h1>
+    <p class="sub">Remember the people and moments that matter.</p>
+  </header>
+  <section class="card">
+    <h2>Add a birthday or event</h2>
+    <form id="eventForm">
+      <label for="title">Name / Event</label>
+      <input id="title" required placeholder="e.g. Aarav's birthday">
+      <label for="date">Date</label>
+      <input id="date" type="date" required>
+      <label for="category">Category</label>
+      <select id="category">
+        <option>Family birthday</option>
+        <option>Friend's birthday</option>
+        <option>Friend's child birthday</option>
+        <option>Anniversary</option>
+        <option>Other event</option>
+      </select>
+      <label for="family">Family / Parent name (optional)</label>
+      <input id="family" placeholder="e.g. Rohan and Priya">
+      <label for="notes">Notes (optional)</label>
+      <textarea id="notes" placeholder="Gift idea, venue, contact details, etc."></textarea>
+      <button type="submit">Save event</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Upcoming events</h2>
+    <div id="events"><p class="empty">No events added yet. Add your first special date above.</p></div>
+  </section>
+  <section class="card">
+    <h2>Backup and reminders</h2>
+    <div class="actions">
+      <button class="secondary" id="exportAll" type="button">Export calendar (.ics)</button>
+      <button class="secondary" id="backup" type="button">Download backup</button>
+    </div>
+    <p class="note">Your entries are saved in this browser on this device. Export a backup regularly. Calendar export includes yearly repeats and reminder alarms 7 days before, 1 day before, and on the date. iPhone notification behaviour depends on the calendar app and its settings.</p>
+  </section>
+</main>
+<script>
+const KEY = "avis-social-life-events-v1";
+let events = JSON.parse(localStorage.getItem(KEY) || "[]");
+const $ = id => document.getElementById(id);
+function save(){ localStorage.setItem(KEY, JSON.stringify(events)); render(); }
+function nextDate(dateStr){
+  const [y,m,d] = dateStr.split("-").map(Number);
+  const now = new Date(); now.setHours(0,0,0,0);
+  let n = new Date(now.getFullYear(),m-1,d);
+  if(n < now) n = new Date(now.getFullYear()+1,m-1,d);
+  return n;
+}
+function ageText(dateStr){
+  const y = Number(dateStr.slice(0,4));
+  if(!y || y === new Date().getFullYear()) return "";
+  const age = new Date().getFullYear()-y;
+  return age > 0 ? ` • turns ${age}` : "";
+}
+function render(){
+  const box = $("events");
+  if(!events.length){ box.innerHTML='<p class="empty">No events added yet. Add your first special date above.</p>'; return; }
+  const sorted = [...events].sort((a,b)=>nextDate(a.date)-nextDate(b.date));
+  box.innerHTML = "";
+  sorted.forEach(e=>{
+    const dt = nextDate(e.date);
+    const row = document.createElement("div"); row.className="event";
+    const date = document.createElement("div"); date.className="date";
+    date.innerHTML = `<small>${dt.toLocaleString("en",{month:"short"})}</small>${dt.getDate()}`;
+    const main = document.createElement("div"); main.className="event-main";
+    const strong = document.createElement("strong"); strong.textContent=e.title;
+    const meta = document.createElement("div"); meta.className="meta";
+    meta.textContent = e.category + (e.family ? " • "+e.family : "") + ageText(e.date);
+    main.append(strong,meta);
+    if(e.notes){ const n=document.createElement("div"); n.className="meta"; n.textContent=e.notes; main.append(n); }
+    const del = document.createElement("button"); del.className="delete"; del.textContent="Delete";
+    del.onclick=()=>{ if(confirm("Delete this event?")){ events=events.filter(x=>x.id!==e.id); save(); } };
+    row.append(date,main,del); box.append(row);
+  });
+}
+$("eventForm").addEventListener("submit", ev=>{
+  ev.preventDefault();
+  events.push({id:crypto.randomUUID(),title:$("title").value.trim(),date:$("date").value,category:$("category").value,family:$("family").value.trim(),notes:$("notes").value.trim()});
+  save(); ev.target.reset();
+});
+function icsEscape(s){return String(s||"").replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");}
+function toICS(list){
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Avis Social Life//EN","CALSCALE:GREGORIAN"];
+  list.forEach(e=>{
+    const [y,m,d]=e.date.split("-");
+    const uid=e.id+"@avis-social-life";
+    lines.push("BEGIN:VEVENT","UID:"+uid,"DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,""),
+      "DTSTART;VALUE=DATE:"+m+d,
+      "SUMMARY:"+icsEscape(e.title),
+      "DESCRIPTION:"+icsEscape([e.category,e.family,e.notes].filter(Boolean).join(" | ")),
+      "RRULE:FREQ=YEARLY");
+    [-10080,-1440,0].forEach(min=>{
+      lines.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEscape(e.title),
+        "TRIGGER:"+ (min===0 ? "P0D" : "-P"+Math.abs(min)+"M"));
+      if(min===-10080) lines[lines.length-1]="TRIGGER:-P7D";
+      if(min===-1440) lines[lines.length-1]="TRIGGER:-P1D";
+      lines.push("END:VALARM");
+    });
+    lines.push("END:VEVENT");
+  });
+  lines.push("END:VCALENDAR"); return lines.join("\r\n");
+}
+function download(name,content,type){
+  const a=document.createElement("a"); const url=URL.createObjectURL(new Blob([content],{type}));
+  a.href=url; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$("exportAll").onclick=()=>{if(!events.length){alert("Add an event first.");return;}download("avis-social-life-calendar.ics",toICS(events),"text/calendar");};
+$("backup").onclick=()=>download("avis-social-life-backup.json",JSON.stringify(events,null,2),"application/json");
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+render();
+</script>
+</body>
+</html>

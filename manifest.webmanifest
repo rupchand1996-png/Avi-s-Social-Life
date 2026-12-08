@@ -1,0 +1,9 @@
+{
+  "name": "Avi's Social Life",
+  "short_name": "Avi's Social",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#f7f5f0",
+  "icons": []
+}
